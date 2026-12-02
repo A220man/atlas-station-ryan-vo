@@ -54,6 +54,32 @@ def probe_video(file_path: Path) -> Dict[str, Any]:
         return {}
 
 
+
+
+def validate_video_file(file_path: Path) -> bool:
+    """Validate that a video file has valid metadata for processing.
+    
+    Checks that the video file can be probed and has valid duration,
+    width, and height dimensions.
+    
+    Args:
+        file_path: Path to the video file
+        
+    Returns:
+        True if the file has valid metadata, False otherwise
+    """
+    try:
+        metadata = probe_video(file_path)
+        if not metadata.get("duration"):
+            return False
+        if not metadata.get("width") or not metadata.get("height"):
+            return False
+        if metadata["width"] <= 0 or metadata["height"] <= 0:
+            return False
+        return True
+    except Exception:
+        return False
+
 def has_nvenc() -> bool:
     """Check if NVENC is available on the system."""
     try:
