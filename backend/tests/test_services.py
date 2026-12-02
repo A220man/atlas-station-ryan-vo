@@ -68,6 +68,7 @@ class TestFilterChain:
         assert "setsar=1" in chain
 
 
+
 class TestJobCreation:
     def test_create_job_from_upload(self, db_session):
         fake_content = b"fake video data"
@@ -100,7 +101,6 @@ class TestJobCreation:
             assert vf.width == 1920
             assert vf.height == 1080
             assert vf.has_audio == 1
-
 
 class TestJobProcessing:
     @patch("app.services.video_processor.subprocess.Popen")
@@ -262,3 +262,87 @@ class TestJobProcessing:
         # Neither deblock nor nlmeans/hqdn3d should be in the chain
         assert "deblock" not in chain
         assert "nlmeans" not in chain and "hqdn3d" not in chain
+
+class TestVideoValidation:
+    @patch("app.services.video_processor.subprocess.run")
+    @patch("app.services.video_processor.Path")
+    def test_validate_video_file_valid(self, mock_path, mock_run):
+        """Test validate_video_file with a valid video file."""
+        from unittest.mock import MagicMock
+        mock_proc = MagicMock()
+        mock_proc.returncode = 0
+        mock_proc.stdout = (
+            '{"format": {"duration": "10.0", "format_name": "yuv420p"}, '
+            '"streams": [{"codec_type": "video", "duration": "10.0", "width": 1920, "height": 1080, "r_frame_rate": "30/1"}, {"codec_type": "audio"}]}'
+        )
+        mock_run.return_value = mock_proc
+
+        mock_path.return_value.exists.return_value = True
+        mock_path.return_value.stat.return_value.st_size = 1234567
+
+        from app.services.video_processor import validate_video_file
+        from pathlib import Path
+
+        test_file = Path("/tmp/test_valid.mp4")
+        test_file.touch()
+
+        result = validate_video_file(test_file)
+        assert result is True
+
+    @patch("app.services.video_processor.subprocess.run")
+    @patch("app.services.video_processor.Path")
+    def test_validate_video_file_missing_duration(self, mock_path, mock_run):
+        """Test validate_video_file with a video file missing duration."""
+        mock_proc = MagicMock()
+        mock_proc.returncode = 0
+        mock_proc.stdout = (
+            '{"format": {"format_name": "yuv420p"}, '
+            '"streams": [{"codec_type": "video", "width": 1920, "height": 1080}]}'
+        )
+        mock_run.return_value = mock_proc
+
+        mock_path.return_value.exists.return_value = True
+
+        from app.services.video_processor import validate_video_file
+        from pathlib import Path
+
+        test_file = Path("/tmp/test_no_duration.mp4")
+        test_file.touch()
+
+        result = validate_video_file(test_file)
+        assert result is False
+
+    @patch("app.services.video_processor.subprocess.run")
+    @patch("app.services.video_processor.Path")
+    def test_validate_video_file_missing_dimensions(self, mock_path, mock_run):
+        """Test validate_video_file with a video file missing width/height."""
+        mock_proc = MagicMock()
+        mock_proc.returncode = 0
+        mock_proc.stdout = '{"format": {"duration": "10.0"}, "streams": [{"codec_type": "video"}]}'
+        mock_run.return_value = mock_proc
+
+        mock_path.return_value.exists.return_value = True
+
+        from app.services.video_processor import validate_video_file
+        from pathlib import Path
+
+        test_file = Path("/tmp/test_no_dims.mp4")
+        test_file.touch()
+
+        result = validate_video_file(test_file)
+        assert result is False
+
+    @patch("app.services.video_processor.subprocess.run")
+    @patch("app.services.video_processor.Path")
+    def test_validate_video_file_probe_failure(self, mock_path, mock_run):
+        """Test validate_video_file when ffprobe fails."""
+        mock_run.side_effect = Exception("ffprobe not found")
+
+        from app.services.video_processor import validate_video_file
+        from pathlib import Path
+
+        test_file = Path("/tmp/test_fail.mp4")
+        test_file.touch()
+
+        result = validate_video_file(test_file)
+        assert result is False
