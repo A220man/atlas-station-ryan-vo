@@ -275,12 +275,17 @@ def process_job(job: Job, db: Session, resume: bool = False) -> None:
                         match = progress_pattern.search(line)
                         if match:
                             frame_num = int(match.group(1))
-                            # Calculate approximate progress based on total frames
-                            # If we know the total frame count, we can compute percentage
-                            # Otherwise, just track that progress is happening
-                            if frame_num > 0:
-                                video_file.progress = min(95.0, video_file.progress + 0.5)
-                                db.commit()
+                            # Track max frame number seen for progress calculation
+                            if not hasattr(process_job, '_max_frame_num'):
+                                process_job._max_frame_num = 0
+                            if frame_num > process_job._max_frame_num:
+                                process_job._max_frame_num = frame_num
+                            # Compute progress as percentage of max frame seen,
+                            # capped at 95% during processing
+                            if process_job._max_frame_num > 0:
+                                video_file.progress = min(95.0, 
+                                    95.0 * frame_num / process_job._max_frame_num)
+                            db.commit()
                     
                     # Check if process completed
                     ret = proc.poll()
