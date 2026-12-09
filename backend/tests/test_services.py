@@ -67,6 +67,25 @@ class TestFilterChain:
         assert "nlmeans" in chain or "hqdn3d" in chain
         assert "setsar=1" in chain
 
+    def test_build_restoration_filterchain_with_brightness(self):
+        """Test that build_restoration_filterchain adds eq=brightness filter when brightness option is set."""
+        # Test with positive brightness
+        options = {"brightness": 10}
+        chain = build_restoration_filterchain(options)
+        assert "eq=brightness=10" in chain
+        assert "setsar=1" in chain
+        
+        # Test with negative brightness
+        options = {"brightness": -10}
+        chain = build_restoration_filterchain(options)
+        assert "eq=brightness=-10" in chain
+        assert "setsar=1" in chain
+        
+        # Test that default (no brightness) does not include eq filter
+        options = {}
+        chain = build_restoration_filterchain(options)
+        assert "eq=brightness" not in chain
+        assert "setsar=1" in chain
 
 
 class TestJobCreation:
