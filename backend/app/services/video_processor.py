@@ -144,6 +144,11 @@ def build_restoration_filterchain(options: Dict[str, Any]) -> str:
     # SAR fix for undeclared aspect ratios (issue #471)
     filters.append("setsar=1")
     
+    # Brightness/contrast adjustment
+    if options.get("brightness") is not None:
+        brightness = options.get("brightness")
+        filters.append(f"eq=brightness={brightness}")
+    
     # Scale/crop if needed
     if options.get("target_width") and options.get("target_height"):
         filters.append(f"scale={options['target_width']}:{options['target_height']}:force_original_aspect_ratio=decrease")
