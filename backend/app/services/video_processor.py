@@ -82,14 +82,27 @@ def validate_video_file(file_path: Path) -> bool:
 
 def has_nvenc() -> bool:
     """Check if NVENC is available on the system."""
+    # First check via ffmpeg encoders (may report NVENC even without GPU)
     try:
         result = subprocess.run(
             [settings.ffmpeg_path, "-encoders"],
             capture_output=True, text=True, timeout=10
         )
-        return "hevc_nvenc" in result.stdout or "h264_nvenc" in result.stdout
+        has_encoder = "hevc_nvenc" in result.stdout or "h264_nvenc" in result.stdout
     except Exception:
-        return False
+        has_encoder = False
+    # Also verify actual NVIDIA GPU presence via nvidia-smi
+    # This avoids false positives in containers where ffmpeg is compiled
+    # with NVENC support but no GPU is available
+    try:
+        nvidia_result = subprocess.run(
+            ["nvidia-smi", "-q", "-i", "0"],
+            capture_output=True, text=True, timeout=5
+        )
+        has_gpu = nvidia_result.returncode == 0
+    except Exception:
+        has_gpu = False
+    return has_encoder and has_gpu
 
 
 def has_amf() -> bool:
