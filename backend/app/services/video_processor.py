@@ -212,7 +212,9 @@ def process_job(job: Job, db: Session, resume: bool = False) -> None:
                     continue
             
             video_file.status = VideoFileStatus.PROCESSING
-            video_file.progress = 0.0
+            # Preserve progress when resuming (issue #364 partial progress)
+            if not resume:
+                video_file.progress = 0.0
             db.commit()
             input_path = Path(video_file.original_path)
             output_filename = f"restored_{video_file.original_filename}"
